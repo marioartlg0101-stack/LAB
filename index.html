@@ -2668,7 +2668,21 @@ if (C.firebase) {
       const hids = new Set(hs.map(x => x.id)); allH.filter(x => !hids.has(x.id)).forEach(x => window.LABSYNC.push('historial', x));
       window.LAB_afterSync && window.LAB_afterSync();
     } catch (e) { console.error('sync', e); } })();
-    unsub = F.onSnapshot(F.doc(db, 'users', u.uid), s => { const d = s.data() || {}; window.LAB_setAuth(user, d.plan === 'pro' ? 'pro' : 'free', d); }, e => console.error(e));
+    // al regresar de Mercado Pago: confirmar la suscripción sin esperar el aviso del webhook
+    const qp = new URLSearchParams(location.search), urlPre = qp.get('preapproval_id');
+    let revisado = false;
+    const verificar = preId => (async () => { try {
+      const token = await u.getIdToken();
+      const r = await fetch(C.apiUrl.replace(/\/$/, '') + '/verificar', { method:'POST', headers:{ 'Content-Type':'application/json', Authorization:'Bearer ' + token }, body: JSON.stringify({ preapprovalId: preId }) });
+      if (r.ok) history.replaceState(null, '', location.pathname);
+      else console.error('verificar', r.status, await r.text());
+    } catch (e) { console.error('verificar', e); } })();
+    if (urlPre && C.apiUrl) { revisado = true; verificar(urlPre); }
+    unsub = F.onSnapshot(F.doc(db, 'users', u.uid), s => { const d = s.data() || {};
+      // cada vez que se abre la app, volver a preguntar a Mercado Pago (por si canceló o falló un cobro y el aviso no llegó)
+      const pid = d.preapprovalId || d.preapprovalPendiente;
+      if (!revisado && pid && C.apiUrl) { revisado = true; verificar(pid); }
+      window.LAB_setAuth(user, d.plan === 'pro' ? 'pro' : 'free', d); }, e => console.error(e));
   });
   window.LABAUTH = {
     google: () => A.signInWithPopup(auth, new A.GoogleAuthProvider()),

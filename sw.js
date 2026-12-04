@@ -1,6 +1,6 @@
 /* LAB · service worker: permite instalar la app y abrirla sin internet.
    Cambia VERSION cada vez que subas un index.html nuevo para que todos reciban la actualización. */
-const VERSION = 'lab-v1';
+const VERSION = 'lab-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
